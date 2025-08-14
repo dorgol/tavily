@@ -3,7 +3,9 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from transformers import pipeline
 import nltk
 from nltk.tokenize import sent_tokenize
-from llm_handler import LLMHandler
+from llm_providers.openai_provider import OpenAIProvider
+from llm_providers.anthropic_provider import AnthropicProvider
+from llm_providers.base_provider import LLMResponse, UsageInfo
 import time
 from typing import Tuple
 
@@ -14,12 +16,28 @@ except LookupError:
     nltk.download('punkt')
 
 
-def tfidf_extractive(text: str, max_chars: int = 1200) -> str:
+def _create_local_response(summary: str) -> LLMResponse:
+    """Create mock LLMResponse for local strategies with zero cost"""
+    usage = UsageInfo(
+        input_tokens=0,
+        output_tokens=0,
+        total_tokens=0,
+        cost_usd=0.0
+    )
+
+    return LLMResponse(
+        content=summary,
+        usage=usage,
+        raw_response=None
+    )
+
+
+def tfidf_extractive(text: str) -> LLMResponse:
     """Fast extractive summarization using TF-IDF"""
     sentences = sent_tokenize(text)
 
     if len(sentences) <= 2:
-        return text[:max_chars]
+        return _create_local_response(text)
 
     # TF-IDF vectorization
     vectorizer = TfidfVectorizer(stop_words='english', max_features=100)
@@ -32,17 +50,18 @@ def tfidf_extractive(text: str, max_chars: int = 1200) -> str:
     top_indices.sort()  # Maintain original order
 
     summary = ' '.join([sentences[i] for i in top_indices])
-    return summary[:max_chars]
+
+    return _create_local_response(summary)
 
 
-def textrank_extractive(text: str, max_chars: int = 1200) -> str:
+def textrank_extractive(text: str) -> LLMResponse:
     """TextRank algorithm for extractive summarization"""
     from sklearn.metrics.pairwise import cosine_similarity
 
     sentences = sent_tokenize(text)
 
     if len(sentences) <= 2:
-        return text[:max_chars]
+        return _create_local_response(text)
 
     # Simple word-based similarity
     vectorizer = TfidfVectorizer(stop_words='english')
@@ -67,10 +86,11 @@ def textrank_extractive(text: str, max_chars: int = 1200) -> str:
     top_indices.sort()
 
     summary = ' '.join([sentences[i] for i in top_indices])
-    return summary[:max_chars]
+
+    return _create_local_response(summary)
 
 
-def bart_abstractive(text: str, max_chars: int = 1200) -> str:
+def bart_abstractive(text: str) -> LLMResponse:
     """BART model for abstractive summarization"""
     summarizer = pipeline("summarization",
                           model="facebook/bart-large-cnn",
@@ -82,33 +102,33 @@ def bart_abstractive(text: str, max_chars: int = 1200) -> str:
         text = text[:max_input_length]
 
     result = summarizer(text,
-                        max_length=min(150, max_chars // 8),  # Rough token estimate
                         min_length=30,
                         do_sample=False)
 
     summary = result[0]['summary_text']
-    return summary[:max_chars]
+
+    return _create_local_response(summary)
 
 
-def t5_abstractive(text: str, max_chars: int = 1200) -> str:
+def t5_abstractive(text: str) -> LLMResponse:
     """T5-small model for abstractive summarization"""
     summarizer = pipeline("summarization",
                           model="t5-small",
                           tokenizer="t5-small")
 
     # T5 needs "summarize: " prefix
-    input_text = f"summarize: {text[:1000]}"
+    input_text = f"summarize: {text}"
 
     result = summarizer(input_text,
-                        max_length=min(150, max_chars // 8),
                         min_length=30,
                         do_sample=False)
 
     summary = result[0]['summary_text']
-    return summary[:max_chars]
+
+    return _create_local_response(summary)
 
 
-def gpt_abstractive(text: str, max_chars: int = 1200) -> str:
+def gpt_abstractive(text: str, max_chars: int = 1200) -> LLMResponse:
     """GPT abstractive summarization"""
 
     prompt = f"""
@@ -121,13 +141,13 @@ def gpt_abstractive(text: str, max_chars: int = 1200) -> str:
     Summary:
     """
 
-    llm = LLMHandler(provider='openai')
-    summary = llm.call(prompt, max_tokens=300, temperature=0.3)
+    provider = OpenAIProvider()
+    response = provider.call(prompt, max_tokens=300, temperature=0.3)
 
-    return summary[:max_chars]
+    return response
 
 
-def claude_abstractive(text: str, max_chars: int = 1200) -> str:
+def claude_abstractive(text: str, max_chars: int = 1200) -> LLMResponse:
     """Claude abstractive summarization"""
 
     prompt = f"""
@@ -140,17 +160,18 @@ def claude_abstractive(text: str, max_chars: int = 1200) -> str:
     Summary:
     """
 
-    llm = LLMHandler(provider='anthropic')
-    summary = llm.call(prompt, max_tokens=300, temperature=0.3)
+    provider = AnthropicProvider()
+    response = provider.call(prompt, max_tokens=300, temperature=0.3)
 
-    return summary[:max_chars]
+    return response
 
 
-def hybrid_extractive_polish(text: str, max_chars: int = 1200) -> str:
+def hybrid_extractive_polish(text: str, max_chars: int = 1200) -> LLMResponse:
     """Hybrid: Extract key sentences, then polish with LLM"""
 
     # Step 1: Extract key sentences with TF-IDF
-    key_sentences = tfidf_extractive(text, max_chars * 2)  # Get more content initially
+    key_sentences_response = tfidf_extractive(text)
+    key_sentences = key_sentences_response.content
 
     # Step 2: Polish with LLM
     prompt = f"""
@@ -162,10 +183,10 @@ def hybrid_extractive_polish(text: str, max_chars: int = 1200) -> str:
     Improved summary:
     """
 
-    llm = LLMHandler(provider='openai')
-    polished = llm.call(prompt, max_tokens=200, temperature=0.3)
+    provider = OpenAIProvider()
+    response = provider.call(prompt, max_tokens=200, temperature=0.3)
 
-    return polished[:max_chars]
+    return response
 
 
 # Strategy registry for easy testing
@@ -187,7 +208,7 @@ def test_strategy(strategy_name: str, text: str, max_chars: int = 1200) -> Tuple
         raise ValueError(f"Unknown strategy: {strategy_name}")
 
     start_time = time.time()
-    summary = STRATEGIES[strategy_name](text, max_chars)
+    response = STRATEGIES[strategy_name](text, max_chars)
     end_time = time.time()
 
-    return summary, (end_time - start_time)
+    return response.content, (end_time - start_time)

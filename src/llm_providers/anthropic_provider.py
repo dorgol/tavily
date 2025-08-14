@@ -4,7 +4,7 @@ from typing import Dict, Union, List
 
 
 class AnthropicProvider(BaseLLMProvider):
-    def __init__(self, model: str = "claude-3-5-sonnet-20241022"):
+    def __init__(self, model: str = "claude-3-haiku-20240307"):
         super().__init__(model)
         self.client = anthropic.Anthropic()
 
@@ -43,8 +43,8 @@ class AnthropicProvider(BaseLLMProvider):
 
         # Calculate actual cost
         pricing = self.get_current_pricing()
-        input_cost = response.usage.input_tokens * pricing['input'] / 1000
-        output_cost = response.usage.output_tokens * pricing['output'] / 1000
+        input_cost = response.usage.input_tokens * pricing['input'] / 1_000_000
+        output_cost = response.usage.output_tokens * pricing['output'] / 1_000_000
         total_cost = input_cost + output_cost
 
         # Create usage info
@@ -66,19 +66,20 @@ class AnthropicProvider(BaseLLMProvider):
         )
 
     def get_current_pricing(self) -> Dict[str, float]:
-        """Get current Anthropic pricing (USD per 1K tokens) - Updated August 2025"""
+        """Get current Anthropic pricing (USD per 1m tokens) - Updated August 2025"""
 
         pricing_map = {
-            # Claude 4 Series (Latest)
-            "claude-4-opus": {"input": 15.0, "output": 75.0},
-            "claude-4-sonnet": {"input": 3.0, "output": 15.0},
+            # Claude 4 Series (Current - January 2025)
+            "claude-sonnet-4": {"input": 3.0, "output": 15.0},
+            "claude-opus-4": {"input": 15.0, "output": 75.0},
+            "claude-opus-4.1": {"input": 15.0, "output": 75.0},
 
             # Claude 3.5 Series
             "claude-3-5-sonnet-20241022": {"input": 3.0, "output": 15.0},
             "claude-3-5-sonnet-20240620": {"input": 3.0, "output": 15.0},
             "claude-3-5-haiku-20241022": {"input": 0.8, "output": 4.0},
 
-            # Claude 3 Series (Legacy)
+            # Claude 3 Series
             "claude-3-opus-20240229": {"input": 15.0, "output": 75.0},
             "claude-3-sonnet-20240229": {"input": 3.0, "output": 15.0},
             "claude-3-haiku-20240307": {"input": 0.25, "output": 1.25},

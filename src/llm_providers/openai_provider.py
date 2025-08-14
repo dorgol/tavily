@@ -29,8 +29,8 @@ class OpenAIProvider(BaseLLMProvider):
 
         # Calculate actual cost
         pricing = self.get_current_pricing()
-        input_cost = response.usage.prompt_tokens * pricing['input'] / 1000
-        output_cost = response.usage.completion_tokens * pricing['output'] / 1000
+        input_cost = response.usage.prompt_tokens * pricing['input'] / 1_000_000
+        output_cost = response.usage.completion_tokens * pricing['output'] / 1_000_000
         total_cost = input_cost + output_cost
 
         # Create usage info
@@ -52,11 +52,13 @@ class OpenAIProvider(BaseLLMProvider):
         )
 
     def get_current_pricing(self) -> Dict[str, float]:
-        """Get current OpenAI pricing (USD per 1K tokens) - Updated August 2025"""
+        """Get current OpenAI pricing (USD per 1m tokens) - Updated August 2025"""
 
         pricing_map = {
-            # GPT-5 Series (Latest - Very Competitive Pricing)
+            # GPT-5 Series (Latest - January 2025)
             "gpt-5": {"input": 1.25, "output": 10.0},
+            "gpt-5-mini": {"input": 0.5, "output": 2.0},
+            "gpt-5-nano": {"input": 0.2, "output": 0.8},
 
             # GPT-4 Series
             "gpt-4o": {"input": 2.5, "output": 10.0},

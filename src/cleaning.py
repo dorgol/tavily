@@ -5,7 +5,6 @@ def clean_content(text: str) -> str:
     """
     Simple content cleaning with trafilatura fallback to basic regex cleaning
     """
-    # Try trafilatura first (if we have HTML-like content)
     if '<' in text and '>' in text:
         try:
             cleaned = trafilatura.extract(text,

@@ -3,10 +3,9 @@ from sklearn.cluster import DBSCAN
 from sklearn.preprocessing import StandardScaler
 import numpy as np
 from typing import List, Tuple, Dict
-import openai
-import anthropic
 import json
-from llm_handler import LLMHandler
+from llm_providers.openai_provider import OpenAIProvider
+from llm_providers.anthropic_provider import AnthropicProvider
 
 
 def embed_texts(texts: List[str], model_name: str = 'paraphrase-multilingual-mpnet-base-v2') -> np.ndarray:
@@ -52,22 +51,34 @@ def get_cluster_label_from_llm(samples: List[str], api_provider: str = 'openai')
     Only return valid JSON, nothing else.
     """
 
-    llm = LLMHandler(provider=api_provider)
-    response = llm.call(prompt, max_tokens=100, response_format='json')
+    try:
+        if api_provider == 'openai':
+            provider = OpenAIProvider()
+        elif api_provider == 'anthropic':
+            provider = AnthropicProvider()
+        else:
+            raise ValueError(f"Unsupported provider: {api_provider}")
 
-    # Handle both successful JSON and error responses
-    if isinstance(response, dict):
-        if "error" in response:
+        response = provider.call(prompt, max_tokens=100, temperature=0.3)
+
+        # Try to parse the JSON response
+        try:
+            result = json.loads(response.content)
             return {
-                'category': 'api_error',
-                'description': response.get('message', 'Unknown API error')
+                'category': result.get('category', 'unknown'),
+                'description': result.get('description', 'No description provided')
             }
-        return {
-            'category': response.get('category', 'unknown'),
-            'description': response.get('description', 'No description provided')
-        }
+        except json.JSONDecodeError:
+            return {
+                'category': 'parse_error',
+                'description': f'Could not parse JSON response: {response.content[:100]}'
+            }
 
-    return {'category': 'unknown', 'description': 'Unexpected response format'}
+    except Exception as e:
+        return {
+            'category': 'api_error',
+            'description': f'API call failed: {str(e)}'
+        }
 
 
 def classify_content_types(texts: List[str], eps: float = 0.5, min_samples: int = 3,
