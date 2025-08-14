@@ -11,8 +11,9 @@ from typing import Tuple
 
 # Download required NLTK data (run once)
 try:
-    nltk.data.find('tokenizers/punkt')
+    nltk.data.find('tokenizers/punkt_tab')
 except LookupError:
+    nltk.download('punkt_tab')
     nltk.download('punkt')
 
 
@@ -102,7 +103,6 @@ def bart_abstractive(text: str) -> LLMResponse:
         text = text[:max_input_length]
 
     result = summarizer(text,
-                        min_length=30,
                         do_sample=False)
 
     summary = result[0]['summary_text']
@@ -120,7 +120,6 @@ def t5_abstractive(text: str) -> LLMResponse:
     input_text = f"summarize: {text}"
 
     result = summarizer(input_text,
-                        min_length=30,
                         do_sample=False)
 
     summary = result[0]['summary_text']
@@ -128,8 +127,10 @@ def t5_abstractive(text: str) -> LLMResponse:
     return _create_local_response(summary)
 
 
-def gpt_abstractive(text: str, max_chars: int = 1200) -> LLMResponse:
+def gpt_abstractive(text: str) -> LLMResponse:
     """GPT abstractive summarization"""
+
+    max_chars = 1200
 
     prompt = f"""
     Summarize the following text in a clear, concise way. 
@@ -147,8 +148,10 @@ def gpt_abstractive(text: str, max_chars: int = 1200) -> LLMResponse:
     return response
 
 
-def claude_abstractive(text: str, max_chars: int = 1200) -> LLMResponse:
+def claude_abstractive(text: str) -> LLMResponse:
     """Claude abstractive summarization"""
+
+    max_chars = 1200
 
     prompt = f"""
     Summarize the following text in a clear, concise way. 
@@ -166,9 +169,9 @@ def claude_abstractive(text: str, max_chars: int = 1200) -> LLMResponse:
     return response
 
 
-def hybrid_extractive_polish(text: str, max_chars: int = 1200) -> LLMResponse:
+def hybrid_extractive_polish(text: str) -> LLMResponse:
     """Hybrid: Extract key sentences, then polish with LLM"""
-
+    max_chars = 1200
     # Step 1: Extract key sentences with TF-IDF
     key_sentences_response = tfidf_extractive(text)
     key_sentences = key_sentences_response.content
@@ -208,7 +211,7 @@ def test_strategy(strategy_name: str, text: str, max_chars: int = 1200) -> Tuple
         raise ValueError(f"Unknown strategy: {strategy_name}")
 
     start_time = time.time()
-    response = STRATEGIES[strategy_name](text, max_chars)
+    response = STRATEGIES[strategy_name](text)
     end_time = time.time()
 
     return response.content, (end_time - start_time)
