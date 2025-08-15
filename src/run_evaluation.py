@@ -96,10 +96,10 @@ def run_comprehensive_evaluation(json_file, max_samples=5, output_file=None):
     # Create configurations
     configs = create_test_configs()
 
-    print(f"\n🚀 Starting comprehensive evaluation:")
-    print(f"📊 Available samples: {len(inputs)}")
-    print(f"🔧 Available configurations: {len(configs)}")
-    print(f"📈 Target evaluations: {max_samples}")
+    print(f"\nStarting comprehensive evaluation:")
+    print(f"Available samples: {len(inputs)}")
+    print(f"Available configurations: {len(configs)}")
+    print(f"Target evaluations: {max_samples}")
 
     pipeline = EvaluationPipeline(EvaluationConfig(latency_runs=1, fast_mode=False))
 
@@ -118,16 +118,16 @@ def run_comprehensive_evaluation(json_file, max_samples=5, output_file=None):
     # Process each combination
     all_results = []
     for i, (input_data, config) in enumerate(evaluation_combinations):
-        print(f"\n📄 Evaluation {i + 1}/{max_samples}: {input_data.input_id} → {config.config_id}")
+        print(f"\nEvaluation {i + 1}/{max_samples}: {input_data.input_id} → {config.config_id}")
 
         result = pipeline.evaluate_single(input_data, config)
         all_results.append(result)
 
         if result['success']:
             print(
-                f"  ✅ {result['latency_ms']:.1f}ms | ${result['cost_usd']:.6f} | Q:{result['composite_quality_score']:.3f}")
+                f"{result['latency_ms']:.1f}ms | ${result['cost_usd']:.6f} | Q:{result['composite_quality_score']:.3f}")
         else:
-            print(f"  ❌ {result.get('error_message', 'Failed')}")
+            print(f"{result.get('error_message', 'Failed')}")
 
     results = all_results
     pipeline.results = results
@@ -142,13 +142,13 @@ def run_comprehensive_evaluation(json_file, max_samples=5, output_file=None):
 
 
 if __name__ == "__main__":
-    results, pipeline = run_comprehensive_evaluation("summaries_1k.json", max_samples=2)
+    results, pipeline = run_comprehensive_evaluation("summaries_1k.json", max_samples=1000)
 
     # Quick stats
     print(f"Pipeline results length: {len(pipeline.results)}")
     print(f"Results length: {len(results)}")
     stats = pipeline.get_summary_stats()
 
-    print("\n📊 Quick Stats:")
+    print("\nQuick Stats:")
     print(f"Total evaluations: {stats['total_evaluations']}")
     print(f"Success rate: {stats['successful_evaluations']}/{stats['total_evaluations']}")
