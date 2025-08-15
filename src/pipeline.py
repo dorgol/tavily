@@ -9,7 +9,7 @@ import numpy as np
 from concurrent.futures import ThreadPoolExecutor
 
 from summarization_strategies import STRATEGIES
-from evaluation.quality_evaluation import calculate_quality_metrics, calculate_composite_quality_score
+from quality_evaluation import calculate_quality_metrics, calculate_composite_quality_score
 
 
 @dataclass
@@ -397,39 +397,3 @@ def evaluate_multiple_samples(texts: List[str], baselines: List[str], strategies
     strategy_configs = [StrategyConfig(strategy_name=name) for name in strategies]
 
     return pipeline.evaluate_dataset(inputs, strategy_configs)
-
-# Example usage
-if __name__ == "__main__":
-    # Sample data
-    sample_text = """
-    Artificial intelligence (AI) refers to the simulation of human intelligence in machines 
-    that are programmed to think like humans and mimic their actions. The term may also be 
-    applied to any machine that exhibits traits associated with a human mind such as learning 
-    and problem-solving. AI has become increasingly important in modern technology.
-    """
-
-    baseline = "AI simulates human intelligence in machines for learning and problem-solving in modern technology."
-
-    # Test all strategies
-    strategies_to_test = [
-        'tfidf_extractive',
-        'textrank_extractive',
-        'bart_abstractive',
-        't5_abstractive',
-        'gpt_abstractive',
-        'claude_abstractive',
-        'hybrid_polish'
-    ]
-
-    # Run evaluation
-    config = EvaluationConfig(latency_runs=2, max_chars=200)  # Quick test
-    results = evaluate_single_sample(sample_text, baseline, strategies_to_test, config)
-
-    # Save results
-    pipeline = EvaluationPipeline(config)
-    pipeline.save_results(results, f"test_evaluation_{config.experiment_id}.jsonl")
-
-    print("\n📊 Summary Stats:")
-    pipeline.results = results
-    stats = pipeline.get_summary_stats()
-    print(json.dumps(stats, indent=2))
