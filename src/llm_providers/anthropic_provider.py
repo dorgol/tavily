@@ -70,7 +70,7 @@ class AnthropicProvider(BaseLLMProvider):
 
         pricing_map = {
             # Claude 4 Series (Current - January 2025)
-            "claude-sonnet-4": {"input": 3.0, "output": 15.0},
+            "claude-sonnet-4-20250514": {"input": 3.0, "output": 15.0},
             "claude-opus-4": {"input": 15.0, "output": 75.0},
             "claude-opus-4.1": {"input": 15.0, "output": 75.0},
 

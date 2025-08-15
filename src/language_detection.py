@@ -1,19 +1,18 @@
-import fasttext
+from langdetect import detect
 
 
 def detect_language(text: str) -> str:
-    """Simple language detection using FastText"""
+    """Simple language detection using langdetect"""
     try:
-        model = fasttext.load_model('lid.176.bin')
         clean_text = text.replace('\n', ' ').strip()
 
         if len(clean_text) < 10:
             return 'unknown'
 
-        predictions = model.predict(clean_text)
-        language = predictions[0][0].replace('__label__', '')
-
+        # Detect language
+        language = detect(clean_text)
         return language
+
     except Exception as e:
         print(f"Language detection failed: {e}")
         return 'unknown'

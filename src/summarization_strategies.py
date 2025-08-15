@@ -16,6 +16,17 @@ except LookupError:
     nltk.download('punkt_tab')
     nltk.download('punkt')
 
+# Add after imports, before the nltk section
+_MODEL_CACHE = {}
+
+def get_cached_model(model_name: str, task: str = "summarization"):
+    """Cache models to avoid reloading"""
+    cache_key = f"{task}_{model_name}"
+    if cache_key not in _MODEL_CACHE:
+        print(f"🔄 Loading {model_name} (first time)")
+        _MODEL_CACHE[cache_key] = pipeline(task, model=model_name, tokenizer=model_name)
+    return _MODEL_CACHE[cache_key]
+
 
 def _create_local_response(summary: str) -> LLMResponse:
     """Create mock LLMResponse for local strategies with zero cost"""
@@ -93,9 +104,7 @@ def textrank_extractive(text: str) -> LLMResponse:
 
 def bart_abstractive(text: str) -> LLMResponse:
     """BART model for abstractive summarization"""
-    summarizer = pipeline("summarization",
-                          model="facebook/bart-large-cnn",
-                          tokenizer="facebook/bart-large-cnn")
+    summarizer = get_cached_model("facebook/bart-large-cnn")
 
     # Chunk text if too long (BART limit ~1024 tokens)
     max_input_length = 1000  # Conservative estimate
@@ -112,9 +121,7 @@ def bart_abstractive(text: str) -> LLMResponse:
 
 def t5_abstractive(text: str) -> LLMResponse:
     """T5-small model for abstractive summarization"""
-    summarizer = pipeline("summarization",
-                          model="t5-small",
-                          tokenizer="t5-small")
+    summarizer = get_cached_model("t5-small")
 
     # T5 needs "summarize: " prefix
     input_text = f"summarize: {text}"
@@ -127,69 +134,84 @@ def t5_abstractive(text: str) -> LLMResponse:
     return _create_local_response(summary)
 
 
-def gpt_abstractive(text: str) -> LLMResponse:
-    """GPT abstractive summarization"""
+def gpt_abstractive(text: str, model: str = "gpt-3.5-turbo", prompt: str = None) -> LLMResponse:
+    """GPT abstractive summarization with configurable model and prompt"""
 
-    max_chars = 1200
+    # Default prompt if none provided
+    if prompt is None:
+        prompt = """
+        Summarize the following text in a clear, concise way. 
+        Keep the summary under 1200 characters.
+        Focus on the most important information.
 
-    prompt = f"""
-    Summarize the following text in a clear, concise way. 
-    Keep the summary under {max_chars} characters.
-    Focus on the most important information.
+        Text: {text}
 
-    Text: {text}
+        Summary:
+        """
 
-    Summary:
-    """
+    # Format prompt with text
+    formatted_prompt = prompt.format(text=text)
 
-    provider = OpenAIProvider()
-    response = provider.call(prompt, max_tokens=300, temperature=0.3)
-
-    return response
-
-
-def claude_abstractive(text: str) -> LLMResponse:
-    """Claude abstractive summarization"""
-
-    max_chars = 1200
-
-    prompt = f"""
-    Summarize the following text in a clear, concise way. 
-    Keep the summary under {max_chars} characters.
-    Focus on the most important information.
-
-    Text: {text}
-
-    Summary:
-    """
-
-    provider = AnthropicProvider()
-    response = provider.call(prompt, max_tokens=300, temperature=0.3)
+    provider = OpenAIProvider(model=model)
+    response = provider.call(formatted_prompt, max_tokens=300, temperature=0.3)
 
     return response
 
 
-def hybrid_extractive_polish(text: str) -> LLMResponse:
-    """Hybrid: Extract key sentences, then polish with LLM"""
-    max_chars = 1200
+def claude_abstractive(text: str, model: str = "claude-3-haiku-20240307", prompt: str = None) -> LLMResponse:
+    """Claude abstractive summarization with configurable model and prompt"""
+
+    # Default prompt if none provided
+    if prompt is None:
+        prompt = """
+        Summarize the following text in a clear, concise way. 
+        Keep the summary under 1200 characters.
+        Focus on the most important information.
+
+        Text: {text}
+
+        Summary:
+        """
+
+    # Format prompt with text
+    formatted_prompt = prompt.format(text=text)
+
+    provider = AnthropicProvider(model=model)
+    response = provider.call(formatted_prompt, max_tokens=300, temperature=0.3)
+
+    return response
+
+
+def hybrid_extractive_polish(text: str, model: str = "gpt-3.5-turbo", prompt: str = None) -> LLMResponse:
+    """Hybrid: Extract key sentences, then polish with LLM - configurable model and prompt"""
+
     # Step 1: Extract key sentences with TF-IDF
     key_sentences_response = tfidf_extractive(text)
     key_sentences = key_sentences_response.content
 
-    # Step 2: Polish with LLM
-    prompt = f"""
-    Improve this summary by making it more coherent and concise.
-    Keep it under {max_chars} characters.
+    # Step 2: Polish with LLM using configurable model and prompt
+    if prompt is None:
+        prompt = """
+        Improve this summary by making it more coherent and concise.
+        Keep it under 1200 characters.
 
-    Draft summary: {key_sentences}
+        Draft summary: {draft}
 
-    Improved summary:
-    """
+        Improved summary:
+        """
 
-    provider = OpenAIProvider()
-    response = provider.call(prompt, max_tokens=200, temperature=0.3)
+    # Format prompt with draft summary
+    formatted_prompt = prompt.format(draft=key_sentences)
+
+    provider = OpenAIProvider(model=model)
+    response = provider.call(formatted_prompt, max_tokens=200, temperature=0.3)
 
     return response
+
+def baseline_strategy(text: str, baseline_summary: str) -> LLMResponse:
+    """Evaluate the provided baseline summary as a strategy"""
+    usage = UsageInfo(input_tokens=0, output_tokens=0, total_tokens=0, cost_usd=0.0)
+    return LLMResponse(content=baseline_summary, usage=usage, raw_response=None)
 
 
 # Strategy registry for easy testing
@@ -201,6 +223,8 @@ STRATEGIES = {
     'gpt_abstractive': gpt_abstractive,
     'claude_abstractive': claude_abstractive,
     'hybrid_polish': hybrid_extractive_polish,
+    'baseline': baseline_strategy
+
 }
 
 
